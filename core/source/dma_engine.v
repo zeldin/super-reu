@@ -31,6 +31,7 @@ module dma_engine(
    parameter channels = 1; // 1-16
 
    parameter QUIRK_SHADOW_REGS = 0;
+   parameter QUIRK_VERIFY_EOB = 0;
 
    localparam ram_a_reg_bits = (ram_a_bits > 19? ram_a_bits : 19);
 
@@ -266,7 +267,8 @@ module dma_engine(
 		  case (state)
 		    4'b0001: begin
 		       if (tcnt == 16'h0001 &&
-			   !(halt_verify1 && halt_verify2))
+			   !(halt_verify1 && halt_verify2) &&
+			   (QUIRK_VERIFY_EOB || !halt_verify2))
 			 irq_eob <= 1'b1;
 		       if (tcnt == 16'h0001 || halt_verify2) begin
 			  running <= 1'b0;

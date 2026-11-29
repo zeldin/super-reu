@@ -33,3 +33,18 @@ RAM bank will set the shadow Expansion RAM address to the current value.
 
 To get the 8726 REC shadow register behaviour, set the Verilog parameter
 `QUIRK_SHADOW_REGS` to 1.
+
+EoB flag in verify mode
+-----------------------
+
+The 8726 REC sets the End of Block flag during a verify transfer if
+the blocks compare equal, or if the first differing byte is either
+the last or next-to-last byte, but _not_ if both the last and
+next-to-last bytes differ.
+
+super-reu adopts a more sane logic of setting EoB if the blocks
+compare equal or the first different byte is the last byte, i.e.
+whenever there is nothing left of the block to compare.
+
+To get the 8726 REC EoB flag behaviour, set the Verilog parameter
+`QUIRK_VERIFY_EOB` to 1.
