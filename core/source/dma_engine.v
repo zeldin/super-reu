@@ -30,6 +30,8 @@ module dma_engine(
    parameter ram_a_bits = 17;  // 17-24
    parameter channels = 1; // 1-16
 
+   parameter QUIRK_SHADOW_REGS = 0;
+
    localparam ram_a_reg_bits = (ram_a_bits > 19? ram_a_bits : 19);
 
    wire        exp_512k;
@@ -107,9 +109,9 @@ module dma_engine(
 	 reg 	    paused = 1'b0;
 	 reg	    halt_verify1;
 	 reg	    halt_verify2;
-	 reg [15:0] dma_a_save;
-	 reg [(ram_a_reg_bits-1):0] ram_a_save;
-	 reg [15:0] tcnt_save;
+	 reg [15:0] dma_a_reg_shadow = 16'h0000;
+	 reg [(ram_a_reg_bits-1):0] ram_a_reg_shadow = {ram_a_reg_bits{1'b0}};
+	 reg [15:0] tcnt_shadow = 16'hffff;
 	 reg [15:0] delaycnt;
 	 reg [8:0]  subdelaycnt;
 
@@ -130,7 +132,9 @@ module dma_engine(
 
 	    if (reset) begin
 	       dma_a_reg <= 16'h0000;
+	       dma_a_reg_shadow <= 16'h0000;
 	       ram_a_reg <= def_ram_addr[(ram_a_reg_bits-1):0];
+	       ram_a_reg_shadow <= def_ram_addr[(ram_a_reg_bits-1):0];
 	       irq_eob <= 1'b0;
 	       irq_fault <= 1'b0;
 	       execute <= 1'b0;
@@ -139,6 +143,7 @@ module dma_engine(
 	       ttype <= 2'b00;
 	       cmd_spare <= 3'b000;
 	       tcnt <= 16'hffff;
+	       tcnt_shadow <= 16'hffff;
 	       irq_enable <= 1'b0;
 	       im_eob <= 1'b0;
 	       im_fault <= 1'b0;
@@ -161,6 +166,22 @@ module dma_engine(
 	       end
 
 	       if (write_strobe && a[7:4] == chan)
+		 if (QUIRK_SHADOW_REGS)
+		   case (a[3:0])
+		     4'h2,4'h3: dma_a_reg <= dma_a_reg_shadow;
+		     4'h4,4'h5: ram_a_reg[15:0] <= ram_a_reg_shadow[15:0];
+		     4'h6: ram_a_reg[(ram_a_reg_bits-1):16]
+		       <= ram_a_reg_shadow[(ram_a_reg_bits-1):16];
+		     4'h7,4'h8: tcnt <= tcnt_shadow;
+		   endcase // case (a[3:0])
+		 else
+		   case (a[3:0])
+		     4'h2,4'h3: dma_a_reg_shadow <= dma_a_reg;
+		     4'h4,4'h5,4'h6: ram_a_reg_shadow <= ram_a_reg;
+		     4'h7,4'h8: tcnt_shadow <= tcnt;
+		   endcase // case (a[3:0])
+	       
+	       if (write_strobe && a[7:4] == chan)
 		 case (a[3:0])
 		   4'h1: begin
 		      execute <= d_d[7];
@@ -169,13 +190,34 @@ module dma_engine(
 		      ttype <= d_d[1:0];
 		      cmd_spare <= { d_d[6], d_d[3:2] };
 		   end
-		   4'h2: dma_a_reg[7:0] <= d_d;
-		   4'h3: dma_a_reg[15:8] <= d_d;
-		   4'h4: ram_a_reg[7:0] <= d_d;
-		   4'h5: ram_a_reg[15:8] <= d_d;
-		   4'h6: ram_a_reg[(ram_a_reg_bits-1):16] <= d_d[(ram_a_reg_bits-17):0];
-		   4'h7: tcnt[7:0] <= d_d;
-		   4'h8: tcnt[15:8] <= d_d;
+		   4'h2: begin
+		      dma_a_reg[7:0] <= d_d;
+		      dma_a_reg_shadow[7:0] <= d_d;
+		   end
+		   4'h3: begin
+		      dma_a_reg[15:8] <= d_d;
+		      dma_a_reg_shadow[15:8] <= d_d;
+		   end
+		   4'h4: begin
+		      ram_a_reg[7:0] <= d_d;
+		      ram_a_reg_shadow[7:0] <= d_d;
+		   end
+		   4'h5: begin
+		      ram_a_reg[15:8] <= d_d;
+		      ram_a_reg_shadow[15:8] <= d_d;
+		   end
+		   4'h6: begin
+		      ram_a_reg[(ram_a_reg_bits-1):16] <= d_d[(ram_a_reg_bits-17):0];
+		      ram_a_reg_shadow[(ram_a_reg_bits-1):16] <= d_d[(ram_a_reg_bits-17):0];
+		   end
+		   4'h7: begin
+		      tcnt[7:0] <= d_d;
+		      tcnt_shadow[7:0] <= d_d;
+		   end
+		   4'h8: begin
+		      tcnt[15:8] <= d_d;
+		      tcnt_shadow[15:8] <= d_d;
+		   end
 		   4'h9: begin
 		      irq_enable <= d_d[7];
 		      im_eob <= d_d[6];
@@ -198,9 +240,6 @@ module dma_engine(
 		 ff00 <= 1'b1;
 
 	       if (~running && (execute & ff00)) begin
-		  dma_a_save <= dma_a_reg;
-		  ram_a_save <= ram_a_reg;
-		  tcnt_save <= tcnt;
 		  running <= 1'b1;
 		  delaycnt <= 16'h0001;
 		  subdelaycnt <= 8'h00;
@@ -233,9 +272,9 @@ module dma_engine(
 			  running <= 1'b0;
 			  execute <= 1'b0;
 			  if (load) begin
-			     dma_a_reg <= dma_a_save;
-			     ram_a_reg <= ram_a_save;
-			     tcnt <= tcnt_save;
+			     dma_a_reg <= dma_a_reg_shadow;
+			     ram_a_reg <= ram_a_reg_shadow;
+			     tcnt <= tcnt_shadow;
 			  end
 		       end else
 			 tcnt <= tcnt - 1;
