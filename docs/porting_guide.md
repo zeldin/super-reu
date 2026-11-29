@@ -260,7 +260,9 @@ and size (as a power of two) for each aperture.
 The actual DMA channels.  The instantiation parameter `channels` select
 the number of channels (1-16).  The register aperture must be at least
 16*`channels` large.  The instantiation parameter `ram_a_bits` selects
-the size of the expansion RAM addresses (17-24 bits).
+the size of the expansion RAM addresses (17-24 bits).  See the
+[quirks.md](quirks.md) file for instantiation parameters controlling
+MOS 8726 REC compatibility.
 
 * `clk` - The system clock (100 MHz)
 * `reset` - Synchronous reset, when 1 all registers will be reset
