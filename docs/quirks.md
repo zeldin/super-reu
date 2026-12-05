@@ -43,8 +43,25 @@ the last or next-to-last byte, but _not_ if both the last and
 next-to-last bytes differ.
 
 super-reu adopts a more sane logic of setting EoB if the blocks
-compare equal or the first different byte is the last byte, i.e.
+compare equal or the first differing byte is the last byte, i.e.
 whenever there is nothing left of the block to compare.
 
 To get the 8726 REC EoB flag behaviour, set the Verilog parameter
 `QUIRK_VERIFY_EOB` to 1.
+
+Interrupt enable
+----------------
+
+In the 8726 REC, disabling the Interrupt enable bit makes the
+Interrupt pending status always read as 0.
+
+In super-reu, Interrupt pending is controlled only by the EoB and
+Verify error masks.  Interrupt enable instead controls whether
+a pending interrupt will assert IRQ or not.  This behaviour matches
+that of $D01A/$D019, and allows for a polling interrupt handling
+flow.  The behaviour of the IRQ line itself is identical to that in
+8726 REC.
+
+To get the 8726 REC behaviour of reading the Interrupt pending bit
+while Interrupt enable is 0, set the Verilog parameter `QUIRK_IRQ_ENABLE`
+to 1.

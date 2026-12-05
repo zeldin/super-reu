@@ -32,6 +32,7 @@ module dma_engine(
 
    parameter QUIRK_SHADOW_REGS = 0;
    parameter QUIRK_VERIFY_EOB = 0;
+   parameter QUIRK_IRQ_ENABLE = 0;
 
    localparam ram_a_reg_bits = (ram_a_bits > 19? ram_a_bits : 19);
 
@@ -118,7 +119,8 @@ module dma_engine(
 
 	 reg [7:0]  d_q_val;
 	 wire 	    irq_pending;
-	 assign     irq_pending = (irq_eob & im_eob) | (irq_fault & im_fault);
+	 assign     irq_pending = ((irq_eob & im_eob) | (irq_fault & im_fault)) &&
+				  (irq_enable || !QUIRK_IRQ_ENABLE);
 
 	 assign     irqs[chan] = irq_enable & irq_pending;
 	 assign     dqs[chan] = d_q_val;
